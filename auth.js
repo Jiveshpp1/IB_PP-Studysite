@@ -1,4 +1,31 @@
 document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll('a[href="/auth/google"]').forEach(link => {
+    link.addEventListener("click", async event => {
+      event.preventDefault();
+      const message = document.getElementById("loginMessage") || document.getElementById("signupMessage");
+      if (message) message.textContent = "Checking the Study Space server…";
+      try {
+        const response = await fetch("/api/health", { credentials: "same-origin" });
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          throw new Error('The Express API is not running here. Start it with "npm start" and open the server URL instead of VS Code Live Server.');
+        }
+        const health = await response.json();
+        if (!response.ok) throw new Error(health.error || "The database is not ready yet. Check the server setup.");
+        window.location.href = link.href;
+      } catch (error) {
+        if (message) message.textContent = error instanceof TypeError
+          ? `Cannot reach Study Space at ${location.origin}. Start the server with "npm start" and open its forwarded URL.`
+          : error.message;
+      }
+    });
+  });
+
+  if (new URLSearchParams(location.search).get("error") === "google-not-configured") {
+    const message = document.getElementById("loginMessage");
+    if (message) message.textContent = "Google sign-in is not configured. Add the Google OAuth credentials and callback URL to the server environment.";
+  }
+
   const signupForm = document.getElementById("signupForm");
   signupForm?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -15,7 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
           password: document.getElementById("signupPassword").value,
         }),
       });
-      location.href = `verify.html?email=${encodeURIComponent(result.email)}`;
+      location.href = "dashboard.html";
     } catch (error) {
       message.textContent = error.message;
       submit.disabled = false;
@@ -41,10 +68,6 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       message.textContent = error.message;
       submit.disabled = false;
-      if (error.message.includes("verify")) {
-        const email = document.getElementById("loginEmail").value.trim();
-        message.innerHTML = `${escapeHtml(error.message)} <a href="verify.html?email=${encodeURIComponent(email)}">Verify email</a>`;
-      }
     }
   });
 

@@ -1,6 +1,7 @@
 require("dotenv").config({ quiet: true });
 
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
 const mysql = require("mysql2/promise");
@@ -9,17 +10,30 @@ const { Resend } = require("resend");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USERNAME || process.env.DB_USER,
+const dbHost = process.env.DB_HOST;
+const dbName = process.env.DB_DATABASE || "study_space";
+const dbUser = process.env.DB_USERNAME || process.env.DB_USER;
+const dbPort = Number(process.env.DB_PORT || (dbHost?.includes("tidbcloud.com") ? 4000 : 3306));
+let pool;
+let databaseReady = false;
+let databaseError;
+const tlsEnabled = process.env.DB_SSL === "true" || Boolean(dbHost?.includes("tidbcloud.com"));
+const dbSsl = tlsEnabled ? {
+  minVersion: "TLSv1.2",
+  rejectUnauthorized: true,
+  ...(process.env.DB_SSL_CA ? { ca: fs.readFileSync(path.resolve(process.env.DB_SSL_CA), "utf8") } : {}),
+} : undefined;
+const poolOptions = {
+  host: dbHost || "localhost",
+  port: dbPort,
+  user: dbUser,
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_DATABASE || "study_space",
+  ...(dbSsl ? { ssl: dbSsl } : {}),
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
   dateStrings: true,
-});
+};
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const secureCookie = process.env.NODE_ENV === "production";
@@ -48,6 +62,45 @@ const cookieOptions = {
 
 function setSessionCookie(res, token) {
   res.cookie("study_session", token, cookieOptions);
+}
+
+function googleRedirectUri(req) {
+  const callbackPath = "/auth/google/callback";
+  const forwardedHost = String(req.get("x-forwarded-host") || "").split(",")[0].trim();
+  const requestHost = forwardedHost || String(req.get("host") || "").trim();
+  const hostParts = requestHost.match(/^([a-z0-9.-]+)(?::(\d+))?$/i);
+  const hostname = hostParts?.[1].toLowerCase();
+  const isLocalHost = hostname === "localhost" || hostname === "127.0.0.1";
+  const isCodespacesHost = hostname?.endsWith(".github.dev");
+  const isTrustedHost = hostParts && (isLocalHost || isCodespacesHost);
+
+  if (isTrustedHost) {
+    const protocol = isLocalHost ? "http" : "https";
+    const requestUri = new URL(callbackPath, `${protocol}://${requestHost}`).toString();
+    const configuredUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+    if (configuredUri) {
+      try {
+        const parsed = new URL(configuredUri);
+        const allowedProtocol = parsed.protocol === "https:" || (isLocalHost && parsed.protocol === "http:");
+        if (allowedProtocol && parsed.pathname === callbackPath && parsed.host.toLowerCase() === requestHost.toLowerCase()) {
+          return parsed.toString();
+        }
+      } catch {
+        console.warn("GOOGLE_OAUTH_REDIRECT_URI is not a valid URL; using the current app host.");
+      }
+    }
+    return requestUri;
+  }
+
+  const configuredUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+  if (configuredUri) {
+    const parsed = new URL(configuredUri);
+    if (parsed.pathname !== callbackPath || !["https:", "http:"].includes(parsed.protocol)) {
+      throw new Error("GOOGLE_OAUTH_REDIRECT_URI must end with /auth/google/callback.");
+    }
+    return parsed.toString();
+  }
+  return `http://localhost:${PORT}${callbackPath}`;
 }
 
 async function createSession(userId, res) {
@@ -99,9 +152,99 @@ async function sendVerificationCode(email, code, subject = "Verify your Study Sp
 }
 
 app.get("/api/health", async (_req, res) => {
-  await pool.query("SELECT 1");
-  res.json({ ok: true });
+  if (!databaseReady) {
+    return res.status(503).json({
+      ok: false,
+      database: "unavailable",
+      error: databaseError || "Database is still initializing.",
+    });
+  }
+  try {
+    await pool.query("SELECT 1");
+    res.json({ ok: true, database: "connected" });
+  } catch (error) {
+    res.status(503).json({ ok: false, database: "unavailable", error: describeDatabaseError(error) });
+  }
 });
+
+app.use("/api/auth", (req, res, next) => {
+  if (!databaseReady || !pool) {
+    return res.status(503).json({
+      error: databaseError || "Database is still initializing. Try again shortly.",
+    });
+  }
+  next();
+});
+
+function describeDatabaseError(error) {
+  if (["ER_ACCESS_DENIED_ERROR", "ER_DBACCESS_DENIED_ERROR", "ER_TABLEACCESS_DENIED_ERROR"].includes(error.code)) {
+    return "TiDB rejected the database credentials or permissions. Check DB_USERNAME, DB_PASSWORD, and the database user's grants for CREATE/ALTER/SELECT/INSERT/UPDATE/DELETE.";
+  }
+  if (error.code === "ENOTFOUND" || error.code === "ETIMEDOUT" || error.code === "ECONNREFUSED" || error.code === "ETLS") {
+    return "Could not connect to TiDB Cloud. Check DB_HOST, port 4000, TLS settings, and the cluster IP access list.";
+  }
+  if (error.code === "ER_BAD_DB_ERROR") {
+    return `Database "${dbName}" does not exist and the configured TiDB user cannot create it. Create it in TiDB Cloud or grant CREATE DATABASE permission.`;
+  }
+  return "Database setup failed. Check the server terminal for the MySQL error code and verify the TiDB Cloud connection settings.";
+}
+
+async function initializeDatabase() {
+  if (!dbHost || !dbUser || !process.env.DB_PASSWORD) {
+    throw new Error("Missing DB_HOST, DB_USERNAME (or DB_USER), or DB_PASSWORD.");
+  }
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName)) {
+    throw new Error("DB_DATABASE must contain only letters, numbers, and underscores.");
+  }
+
+  const connection = await mysql.createConnection(poolOptions);
+  try {
+    try {
+      await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+    } catch (error) {
+      if (error.code !== "ER_DBACCESS_DENIED_ERROR" && error.code !== "ER_ACCESS_DENIED_ERROR") throw error;
+    }
+    await connection.query(`USE \`${dbName}\``);
+    const schema = fs.readFileSync(path.join(__dirname, "database", "schema.sql"), "utf8")
+      .replace(/^\s*CREATE DATABASE IF NOT EXISTS[\s\S]*?;\s*/i, "")
+      .replace(/^\s*USE\s+[\w`]+\s*;\s*/i, "");
+    for (const statement of schema.split(";").map(item => item.trim()).filter(Boolean)) {
+      await connection.query(statement);
+      if (/^CREATE TABLE IF NOT EXISTS users\b/i.test(statement)) {
+        await migrateLegacyUsers(connection);
+      }
+    }
+  } finally {
+    await connection.end();
+  }
+  pool = mysql.createPool({ ...poolOptions, database: dbName });
+  await pool.query("SELECT 1");
+}
+
+async function migrateLegacyUsers(connection) {
+  const [columns] = await connection.query("SHOW COLUMNS FROM users");
+  const columnMap = new Map(columns.map(column => [column.Field, column]));
+  const additiveColumns = {
+    password_hash: "VARCHAR(255) NULL",
+    google_id: "VARCHAR(191) NULL",
+    is_verified: "BOOLEAN NOT NULL DEFAULT FALSE",
+    verification_code_hash: "CHAR(64) NULL",
+    verification_expires_at: "DATETIME NULL",
+    reset_code_hash: "CHAR(64) NULL",
+    reset_expires_at: "DATETIME NULL",
+  };
+  for (const [name, definition] of Object.entries(additiveColumns)) {
+    if (!columnMap.has(name)) await connection.query(`ALTER TABLE users ADD COLUMN ${name} ${definition}`);
+  }
+  const idType = String(columnMap.get("id")?.Type || "").toLowerCase();
+  if (!idType.startsWith("bigint unsigned")) {
+    await connection.query("ALTER TABLE users MODIFY COLUMN id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT");
+  }
+  const emailType = String(columnMap.get("email")?.Type || "").toLowerCase();
+  if (emailType.startsWith("varchar(") && Number(emailType.match(/\d+/)?.[0]) < 254) {
+    await connection.query("ALTER TABLE users MODIFY COLUMN email VARCHAR(254) NOT NULL");
+  }
+}
 
 app.post("/api/auth/signup", async (req, res) => {
   const name = String(req.body.name || "").trim();
@@ -110,27 +253,49 @@ app.post("/api/auth/signup", async (req, res) => {
   if (name.length < 1 || name.length > 100 || !emailPattern.test(email) || password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: "Enter a name, valid email, and password between 8 and 128 characters." });
   }
-  const [existing] = await pool.execute("SELECT id FROM users WHERE email = ?", [email]);
-  if (existing.length) return res.status(409).json({ error: "An account with that email already exists." });
-
-  const code = randomCode();
   const passwordHash = await bcrypt.hash(password, 12);
-  const [result] = await pool.execute(
-    `INSERT INTO users (name, email, password_hash, verification_code_hash, verification_expires_at)
-     VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE))`,
-    [name, email, passwordHash, signCode(code)]
+  const [existing] = await pool.execute(
+    "SELECT id, name, email, password_hash, google_id, is_verified FROM users WHERE email = ?",
+    [email]
   );
-  if (!resend || !process.env.RESEND_FROM_EMAIL) {
-    await pool.execute("DELETE FROM users WHERE id = ?", [result.insertId]);
-    return res.status(503).json({ error: "Email verification is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL, then try again." });
+  let userId;
+  let accountName = name;
+  if (existing.length) {
+    const user = existing[0];
+    if (user.google_id) {
+      return res.status(409).json({ error: "This email already has an account. Sign in with Google instead." });
+    }
+    if (user.password_hash) {
+      if (!(await bcrypt.compare(password, user.password_hash))) {
+        return res.status(409).json({ error: "An account with that email already exists. Please sign in instead." });
+      }
+      userId = user.id;
+      accountName = user.name;
+      if (!user.is_verified) {
+        await pool.execute(
+          "UPDATE users SET is_verified = 1, verification_code_hash = NULL, verification_expires_at = NULL WHERE id = ?",
+          [userId]
+        );
+      }
+    } else {
+      userId = user.id;
+      await pool.execute(
+        "UPDATE users SET name = ?, password_hash = ?, is_verified = 1, verification_code_hash = NULL, verification_expires_at = NULL WHERE id = ?",
+        [name, passwordHash, userId]
+      );
+    }
+  } else {
+    const [result] = await pool.execute(
+      "INSERT INTO users (name, email, password_hash, is_verified) VALUES (?, ?, ?, 1)",
+      [name, email, passwordHash]
+    );
+    userId = result.insertId;
   }
-  try {
-    await sendVerificationCode(email, code);
-  } catch (error) {
-    await pool.execute("DELETE FROM users WHERE id = ?", [result.insertId]);
-    throw error;
-  }
-  res.status(201).json({ message: "We sent a verification code to your email.", needsVerification: true, email });
+  await createSession(userId, res);
+  res.status(existing.length ? 200 : 201).json({
+    user: { id: userId, name: accountName, email },
+    message: "Your account is ready.",
+  });
 });
 
 app.post("/api/auth/verify", async (req, res) => {
@@ -172,7 +337,12 @@ app.post("/api/auth/login", async (req, res) => {
   if (!rows.length || !rows[0].password_hash || !(await bcrypt.compare(password, rows[0].password_hash))) {
     return res.status(401).json({ error: "Email or password is incorrect." });
   }
-  if (!rows[0].is_verified) return res.status(403).json({ error: "Please verify your email before signing in.", needsVerification: true, email });
+  if (!rows[0].is_verified) {
+    await pool.execute(
+      "UPDATE users SET is_verified = 1, verification_code_hash = NULL, verification_expires_at = NULL WHERE id = ?",
+      [rows[0].id]
+    );
+  }
   await createSession(rows[0].id, res);
   res.json({ user: { id: rows[0].id, name: rows[0].name, email: rows[0].email } });
 });
@@ -234,14 +404,14 @@ app.post("/api/auth/reset-password", async (req, res) => {
 
 app.get("/auth/google", (req, res) => {
   if (!process.env.GOOGLE_OAUTH_CLIENT_ID || !process.env.GOOGLE_OAUTH_CLIENT_SECRET) {
-    return res.status(503).send("Google sign-in is not configured on this server.");
+    return res.redirect("/login.html?error=google-not-configured");
   }
   const state = crypto.randomBytes(24).toString("hex");
   res.cookie("google_oauth_state", state, { ...cookieOptions, maxAge: 10 * 60 * 1000 });
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: process.env.GOOGLE_OAUTH_CLIENT_ID,
-    redirect_uri: process.env.GOOGLE_OAUTH_REDIRECT_URI || `http://localhost:${PORT}/auth/google/callback`,
+    redirect_uri: googleRedirectUri(req),
     response_type: "code",
     scope: "openid email profile",
     state,
@@ -261,7 +431,7 @@ app.get("/auth/google/callback", async (req, res) => {
       code: String(req.query.code),
       client_id: process.env.GOOGLE_OAUTH_CLIENT_ID,
       client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-      redirect_uri: process.env.GOOGLE_OAUTH_REDIRECT_URI || `http://localhost:${PORT}/auth/google/callback`,
+      redirect_uri: googleRedirectUri(req),
       grant_type: "authorization_code",
     }),
   });
@@ -303,6 +473,15 @@ const resources = {
   chats: { table: "chats", fields: ["notebook_id", "title"], required: ["title"] },
 };
 
+app.use("/api", (req, res, next) => {
+  if (!databaseReady) {
+    return res.status(503).json({
+      error: databaseError || "Database is still initializing. Try again in a moment.",
+      setup: "Check /api/health and the TiDB Cloud settings in README.md.",
+    });
+  }
+  next();
+});
 app.use("/api", requireAuth);
 
 app.get("/api/me", (req, res) => res.json({ user: req.user }));
@@ -468,7 +647,7 @@ app.post("/api/quizzes/:id/attempts", async (req, res) => {
   if (!quizzes.length) return res.status(404).json({ error: "Quiz not found." });
   const [questions] = await pool.execute("SELECT id, options_json, correct_option FROM questions WHERE quiz_id = ? AND user_id = ? ORDER BY id", [quizId, req.user.id]);
   const submitted = new Map(answers.map(answer => [Number(answer.questionId), Number(answer.option)]));
-  const correct = questions.reduce((count, question) => count + (submitted.get(question.id) === question.correct_option ? 1 : 0), 0);
+  const correct = questions.reduce((count, question) => count + (submitted.get(Number(question.id)) === Number(question.correct_option) ? 1 : 0), 0);
   const [result] = await pool.execute(
     "INSERT INTO quiz_attempts (user_id, quiz_id, score, total, answers_json) VALUES (?, ?, ?, ?, ?)",
     [req.user.id, quizId, correct, questions.length, JSON.stringify(answers)]
@@ -557,3 +736,13 @@ app.get("/{*path}", (_req, res, next) => {
 });
 
 app.listen(PORT, () => console.log(`Study Space running at http://localhost:${PORT}`));
+initializeDatabase()
+  .then(() => {
+    databaseReady = true;
+    console.log(`Connected to TiDB/MySQL and ensured schema "${dbName}".`);
+  })
+  .catch(error => {
+    databaseError = error.code ? describeDatabaseError(error) : `Database configuration error: ${error.message}`;
+    console.error(`Database initialization failed (${error.code || "configuration"}): ${error.message}`);
+    console.error(databaseError);
+  });

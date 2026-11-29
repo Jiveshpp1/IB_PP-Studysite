@@ -5,17 +5,35 @@ function escapeHtml(value = "") {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await response.json().catch(() => ({}));
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      ...options,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    });
+  } catch {
+    throw new Error(`Cannot reach Study Space at ${location.origin}. Start the server with "npm start" and open its forwarded URL, not localhost from another device.`);
+  }
+  const contentType = response.headers.get("content-type") || "";
+  const body = await response.text();
+  let data = {};
+  if (contentType.includes("application/json")) {
+    try { data = JSON.parse(body); } catch { data = {}; }
+  } else if (body) {
+    data.message = body.slice(0, 300);
+  }
   if (!response.ok) {
     if (response.status === 401 && document.body.classList.contains("app-page")) {
       window.location.href = "login.html";
     }
-    throw new Error(data.error || "The request could not be completed.");
+    if (!contentType.includes("application/json") && (path.startsWith("/auth/") || path.startsWith("/"))) {
+      throw new Error(`The Study Space API did not return JSON (HTTP ${response.status}). Start the app with "npm start" and open the Express server URL, not Live Server. ${data.message || ""}`);
+    }
+    throw new Error(data.error || data.message || `Request failed (HTTP ${response.status}).`);
+  }
+  if (!contentType.includes("application/json")) {
+    throw new Error(`The Study Space API is unavailable at ${path}. Start the app with "npm start" and use the Express server URL.`);
   }
   return data;
 }

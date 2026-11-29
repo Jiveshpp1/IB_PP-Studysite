@@ -6,32 +6,51 @@ Study Space is a responsive student workspace built with HTML, CSS, vanilla Java
 
 - Node.js 20 or newer
 - MySQL 8 or compatible MySQL server
-- A Resend account and verified sender address for email verification and password resets
+- A Resend account and verified sender address if you want to enable verification or password reset emails
+
+## TiDB Cloud setup
+
+The server automatically creates the `DB_DATABASE` database (default `study_space`) and applies the idempotent tables from `database/schema.sql` at startup. The TiDB database user needs permission to create the database and tables. If TiDB denies `CREATE DATABASE`, create a database named `study_space` in TiDB Cloud and grant the application user access; startup will then use that existing database and create its tables.
+
+Set these variables in the server's `.env` file using the connection details from the TiDB Cloud console. TiDB Cloud normally uses TLS and port `4000`; TLS is automatically enabled for TiDB Cloud hosts.
+
+```dotenv
+DB_HOST=your-cluster-host.tidbcloud.com
+DB_PORT=4000
+DB_USERNAME=your-tidb-user
+DB_PASSWORD=your-tidb-password
+DB_DATABASE=study_space
+DB_SSL=true
+# Optional, if TiDB Cloud supplied a CA certificate file:
+# DB_SSL_CA=/path/to/ca.pem
+```
+
+Check `http://localhost:3000/api/health` for the database connection status. The endpoint never returns credentials. Connection and schema errors are also logged in the server terminal.
 
 ## Run locally
 
 1. Install the dependencies with `npm install`.
-2. Create a MySQL database and tables by running `database/schema.sql`:
+2. Either let the server create the database and tables on startup, or create them manually by running `database/schema.sql` in the TiDB Cloud SQL editor. To apply the script with the MySQL CLI:
 
    ```sh
-   mysql -u root -p < database/schema.sql
+   mysql --ssl-mode=VERIFY_IDENTITY -h your-cluster-host.tidbcloud.com -P 4000 -u your-tidb-user -p < database/schema.sql
    ```
 
-3. Copy `.env.example` to `.env` and set your database credentials and a long random `SESSION_SECRET`.
-4. Configure `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Email/password signup is intentionally unavailable until email verification is configured.
+3. Create `.env` with the TiDB settings above and a long random `SESSION_SECRET`.
+4. Email/password signup is currently available without email verification. Configure `RESEND_API_KEY` and `RESEND_FROM_EMAIL` only if you later re-enable email verification or password reset emails.
 5. Start the server:
 
    ```sh
    npm start
    ```
 
-6. Open [http://localhost:3000](http://localhost:3000).
+6. Open [http://localhost:3000](http://localhost:3000). Do not use VS Code Live Server or open the HTML files directly: those do not run the Express API, which causes `Cannot GET /auth/google` and API request errors.
 
 Use `npm run dev` for Node's watch mode. The server serves the frontend and API from the same origin. On a production deployment, set `NODE_ENV=production` to enable secure, HTTPS-only session cookies.
 
 ## Optional integrations
 
-- **Google sign-in:** Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and `GOOGLE_OAUTH_REDIRECT_URI`. Register the exact callback URL with Google.
+- **Google sign-in:** Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The app uses the current localhost or Codespaces (`*.github.dev`) host to build `/auth/google/callback`; register each exact callback URL under the OAuth client's **Authorized redirect URIs**. Configure `GOOGLE_OAUTH_REDIRECT_URI` only when using a fixed custom hostname. Add origins (scheme + host, no path) under **Authorized JavaScript origins**.
 - **AI Chat:** Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL`. Requests and credentials stay on the backend. Chat messages are saved even when AI is not configured; the interface reports that no AI response was generated.
 - **Email:** Set a verified Resend sender using `RESEND_FROM_EMAIL`.
 
@@ -39,7 +58,7 @@ The settings page reports which integrations are configured without revealing cr
 
 ## Included functionality
 
-- Signup with emailed verification codes, email/password login, logout, password recovery, and Google OAuth when configured.
+- Email/password signup without verification, secure password hashing, login, logout, password recovery when Resend is configured, and Google OAuth when configured.
 - Private cookie-based sessions and server-side per-user authorization for application records.
 - Class creation, editing, and deletion.
 - Notebook organization, private source/document upload, and editable notes.
