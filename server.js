@@ -7,6 +7,7 @@ const express = require("express");
 const mysql = require("mysql2/promise");
 const bcrypt = require("bcryptjs");
 const { Resend } = require("resend");
+const aiService = require("./ai_logic");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -488,8 +489,30 @@ app.get("/api/me", (req, res) => res.json({ user: req.user }));
 app.get("/api/config", (_req, res) => res.json({
   emailVerification: Boolean(resend && process.env.RESEND_FROM_EMAIL),
   googleSignIn: Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET),
-  aiChat: Boolean(process.env.OPENAI_API_KEY),
+  ai: aiService.getStatus(),
 }));
+app.post("/api/ai/generate", async (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim();
+  const task = String(req.body?.task || "");
+  const instructions = {
+    summary: "Summarize the student's material accurately. Preserve important details, explain technical terms briefly, and organize the answer with clear headings or bullets.",
+    flashcards: "Create concise study flashcards from the student's material. Use a numbered list with each card formatted as Front: ... and Back: ... . Do not add facts that are not supported by the material.",
+    questions: "Create useful practice questions from the student's material. Include answers after the questions in a separate answer key. Do not add unsupported facts.",
+    tutor: "Act as a patient tutor. Explain the material simply, identify important terms, ask one useful follow-up question, and correct likely misunderstandings.",
+  };
+  if (!instructions[task]) return res.status(400).json({ error: "Choose a valid study tool." });
+  if (!prompt || prompt.length > 30000) return res.status(400).json({ error: "Enter study material between 1 and 30,000 characters." });
+  try {
+    const result = await aiService.answerMessages(
+      [{ role: "user", content: prompt }],
+      `You are a clear, supportive study assistant. ${instructions[task]}`
+    );
+    res.json(result);
+  } catch (error) {
+    console.error("Study content generation failed:", error.message);
+    res.status(503).json({ error: error.message });
+  }
+});
 app.patch("/api/profile", async (req, res) => {
   const name = String(req.body?.name || "").trim();
   if (!name || name.length > 100) return res.status(400).json({ error: "Name must be between 1 and 100 characters." });
@@ -680,35 +703,31 @@ app.post("/api/chats/:id/messages", async (req, res) => {
   const [chats] = await pool.execute("SELECT id FROM chats WHERE id = ? AND user_id = ?", [chatId, req.user.id]);
   if (!chats.length) return res.status(404).json({ error: "Conversation not found." });
   const [result] = await pool.execute("INSERT INTO messages (user_id, chat_id, role, content) VALUES (?, ?, 'user', ?)", [req.user.id, chatId, content]);
-  if (!process.env.OPENAI_API_KEY) {
-    return res.status(503).json({ error: "Your message was saved, but AI chat is unavailable until OPENAI_API_KEY is configured.", messageId: result.insertId });
+  try {
+    const [history] = await pool.execute(
+      "SELECT role, content FROM messages WHERE chat_id = ? AND user_id = ? ORDER BY id DESC LIMIT 20",
+      [chatId, req.user.id]
+    );
+    const response = await aiService.answerMessages(
+      history.reverse().map(message => ({ role: message.role, content: message.content }))
+    );
+    const [saved] = await pool.execute(
+      "INSERT INTO messages (user_id, chat_id, role, content) VALUES (?, ?, 'assistant', ?)",
+      [req.user.id, chatId, response.answer]
+    );
+    res.status(201).json({
+      id: saved.insertId,
+      role: "assistant",
+      content: response.answer,
+      provider: response.provider,
+    });
+  } catch (error) {
+    console.error("AI chat response failed:", error.message);
+    res.status(503).json({
+      error: `${error.message} Your message was saved.`,
+      messageId: result.insertId,
+    });
   }
-  const [history] = await pool.execute(
-    "SELECT role, content FROM messages WHERE chat_id = ? AND user_id = ? ORDER BY id DESC LIMIT 20",
-    [chatId, req.user.id]
-  );
-  const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-      messages: [
-        { role: "system", content: "You are a clear, supportive study assistant. Help the student learn without doing graded work for them." },
-        ...history.reverse(),
-      ],
-      max_tokens: 800,
-    }),
-  });
-  if (!aiResponse.ok) {
-    const providerError = await aiResponse.json().catch(() => ({}));
-    console.error("AI provider error:", providerError.error?.message || aiResponse.status);
-    return res.status(502).json({ error: "The AI provider could not answer right now. Your message was saved; please try again." });
-  }
-  const aiData = await aiResponse.json();
-  const answer = aiData.choices?.[0]?.message?.content;
-  if (!answer) return res.status(502).json({ error: "The AI provider returned an empty response. Your message was saved." });
-  const [saved] = await pool.execute("INSERT INTO messages (user_id, chat_id, role, content) VALUES (?, ?, 'assistant', ?)", [req.user.id, chatId, answer]);
-  res.status(201).json({ id: saved.insertId, role: "assistant", content: answer });
 });
 
 app.get("/api/notebooks/:id/notes", async (req, res) => {

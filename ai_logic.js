@@ -2,158 +2,192 @@
 
 require("dotenv").config({ quiet: true });
 
-const DEFAULT_QUESTION = "I want 67 dollars";
-const DEFAULT_SYSTEM_PROMPT = 'For this test, reply exactly "1234" and name the AI model when the user says "I want 67 dollars".';
-const REQUEST_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 20000;
-const PAPER_ANSWER = "Paper is a thin material commonly made from wood pulp and used for writing, printing, and packaging.";
+const DEFAULT_TIMEOUT_MS = 20000;
+const DEFAULT_ORDER = ["groq", "gemini", "openrouter"];
+const PROVIDER_NAMES = {
+  groq: "Groq",
+  gemini: "Google Gemini",
+  google: "Google Gemini",
+  openrouter: "OpenRouter",
+  router: "OpenRouter",
+};
 
-const providers = [
-	{
-		name: "Gemini",
-		apiKey: process.env.GEMINI_API_KEY,
-		async answer(question, systemPrompt) {
-			const { GoogleGenAI } = require("@google/genai");
-			const client = new GoogleGenAI({
-				apiKey: this.apiKey,
-				httpOptions: { timeout: REQUEST_TIMEOUT_MS }
-			});
-			const response = await client.models.generateContent({
-				model: process.env.GEMINI_MODEL || "gemini-3.5-flash",
-				contents: question,
-				config: systemPrompt ? { systemInstruction: systemPrompt } : undefined
-			});
-			return response.text;
-		}
-	},
-	{
-		name: "OpenRouter",
-		apiKey: process.env.OPENROUTER_API_KEY,
-		async answer(question, systemPrompt) {
-			const OpenAI = require("openai");
-			const client = new OpenAI({
-				apiKey: this.apiKey,
-				baseURL: "https://openrouter.ai/api/v1",
-				timeout: REQUEST_TIMEOUT_MS
-			});
-			const messages = [];
-			if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
-			messages.push({ role: "user", content: question });
-			const response = await client.chat.completions.create({
-				model: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
-				messages
-			});
-			return response.choices?.[0]?.message?.content;
-		}
-	},
-	{
-		name: "Groq",
-		apiKey: process.env.GROQ_API_KEY,
-		async answer(question, systemPrompt) {
-			const Groq = require("groq-sdk");
-			const client = new Groq({ apiKey: this.apiKey, timeout: REQUEST_TIMEOUT_MS });
-			const messages = [];
-			if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
-			messages.push({ role: "user", content: question });
-			const response = await client.chat.completions.create({
-				model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
-				messages
-			});
-			return response.choices?.[0]?.message?.content;
-		}
-	}
-];
-
-function validateQuestion(question) {
-	if (typeof question !== "string" || !question.trim()) {
-		throw new TypeError("Enter a question first.");
-	}
-	return question.trim();
+class AiProviderError extends Error {
+  constructor(message, failures = []) {
+    super(message);
+    this.name = "AiProviderError";
+    this.failures = failures;
+  }
 }
 
-function safeError(error, apiKey) {
-	const message = String(error?.message || error);
-	return apiKey ? message.replaceAll(apiKey, "[redacted]") : message;
+function providerOrder(env) {
+  const configured = String(env.AI_PROVIDER_ORDER || DEFAULT_ORDER.join(","))
+    .split(",")
+    .map(name => name.trim().toLowerCase())
+    .filter(Boolean);
+  const normalized = configured.map(name => name === "google" ? "gemini" : name === "router" ? "openrouter" : name);
+  const valid = normalized.filter((name, index) =>
+    Object.hasOwn(PROVIDER_NAMES, name) && normalized.indexOf(name) === index
+  );
+  return [...valid, ...DEFAULT_ORDER.filter(name => !valid.includes(name))];
 }
 
-function answerWithoutApi(question) {
-	if (/\bwhat is paper\b|\bdefine paper\b/i.test(question)) return PAPER_ANSWER;
-	return "No AI API key is configured. Add a Gemini, OpenRouter, or Groq key to use live AI answers.";
+function readErrorMessage(data) {
+  return data?.error?.message || data?.message || "Provider returned an error.";
 }
 
-async function answerQuestion(question, systemPrompt = DEFAULT_SYSTEM_PROMPT, providerName) {
-	const prompt = validateQuestion(question);
-	let selectedProviders = providers.filter(provider => provider.apiKey);
-	if (providerName) {
-		const selected = providers.find(provider => provider.name.toLowerCase() === providerName.toLowerCase());
-		if (!selected) throw new TypeError(`Unknown provider: ${providerName}.`);
-		if (!selected.apiKey) throw new Error(`${selected.name} API key is not configured.`);
-		selectedProviders = [selected];
-	}
-	if (!selectedProviders.length) return answerWithoutApi(prompt);
+function createAiService(env = process.env, fetchImpl = (...args) => fetch(...args)) {
+  const timeoutMs = Math.max(1000, Number(env.AI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS);
+  const configuredProviders = {
+    groq: {
+      name: PROVIDER_NAMES.groq,
+      key: env.GROQ_API_KEY,
+      model: env.GROQ_MODEL || "openai/gpt-oss-20b",
+    },
+    gemini: {
+      name: PROVIDER_NAMES.gemini,
+      key: env.GEMINI_API_KEY || env.GOOGLE_GEMINI_API_KEY || env.GOOGLE_API_KEY,
+      model: env.GEMINI_MODEL || env.GOOGLE_GEMINI_MODEL || "gemini-2.5-flash",
+    },
+    openrouter: {
+      name: PROVIDER_NAMES.openrouter,
+      key: env.OPENROUTER_API_KEY,
+      model: env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
+    },
+  };
+  const order = providerOrder(env);
+  const providers = order.map(name => configuredProviders[name]).filter(provider => provider?.key);
 
-	const errors = [];
-	for (const provider of selectedProviders) {
-		try {
-			const answer = await provider.answer(prompt, systemPrompt);
-			if (typeof answer === "string" && answer.trim()) return answer.trim();
-			errors.push(`${provider.name} returned an empty answer.`);
-		} catch (error) {
-			errors.push(`${provider.name}: ${safeError(error, provider.apiKey)}`);
-		}
-	}
-	if (/\bwhat is paper\b|\bdefine paper\b/i.test(prompt)) return PAPER_ANSWER;
-	throw new Error(`Could not get an AI answer. ${errors.join("; ")}`);
+  async function postJson(provider, url, body, extraHeaders = {}) {
+    const { skipBearer, ...headers } = extraHeaders;
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        method: "POST",
+        headers: {
+          ...(!skipBearer ? { Authorization: `Bearer ${provider.key}` } : {}),
+          "Content-Type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      const failure = new Error(error.name === "TimeoutError" || error.name === "AbortError"
+        ? "request timed out"
+        : "network request failed");
+      failure.retryable = true;
+      throw failure;
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(readErrorMessage(data));
+      error.status = response.status;
+      error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+      throw error;
+    }
+    return data;
+  }
+
+  async function answerWith(provider, messages, systemPrompt) {
+    if (provider === configuredProviders.gemini) {
+      const contents = messages.map(message => ({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [{ text: message.content }],
+      }));
+      const data = await postJson(
+        provider,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(provider.model)}:generateContent?key=${encodeURIComponent(provider.key)}`,
+        {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 1200 },
+        },
+        { skipBearer: true },
+      );
+      const answer = data.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || "")
+        .join("")
+        .trim();
+      if (!answer) throw new Error("Google Gemini returned an empty answer.");
+      return answer;
+    }
+
+    const data = await postJson(
+      provider,
+      provider === configuredProviders.groq
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://openrouter.ai/api/v1/chat/completions",
+      {
+        model: provider.model,
+        messages: [{ role: "system", content: systemPrompt }, ...messages],
+        max_tokens: 1200,
+      },
+      provider === configuredProviders.openrouter
+        ? { "HTTP-Referer": env.APP_URL || "http://localhost:3000", "X-Title": "Study Space" }
+        : {},
+    );
+    const answer = data.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) throw new Error(`${provider.name} returned an empty answer.`);
+    return answer.trim();
+  }
+
+  async function answerMessages(inputMessages, systemPrompt = "You are a clear, supportive study assistant. Help students understand concepts step by step.") {
+    if (!Array.isArray(inputMessages) || inputMessages.length === 0) {
+      throw new TypeError("At least one conversation message is required.");
+    }
+    const messages = inputMessages.map(message => {
+      if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string" || !message.content.trim()) {
+        throw new TypeError("Conversation messages must have a user or assistant role and non-empty text.");
+      }
+      return { role: message.role, content: message.content.trim() };
+    });
+    if (!providers.length) {
+      throw new AiProviderError("No AI providers are configured. Add GROQ_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY to the server environment.");
+    }
+
+    const failures = [];
+    for (const provider of providers) {
+      try {
+        const answer = await answerWith(provider, messages.slice(-20), systemPrompt);
+        return { answer, provider: provider.name };
+      } catch (error) {
+        const reason = error.status === 429
+          ? "rate limited"
+          : error.status >= 500 || error.retryable
+            ? "temporarily unavailable"
+            : error.status
+              ? `request rejected (HTTP ${error.status})`
+              : "could not produce a response";
+        failures.push({ provider: provider.name, reason });
+        console.warn(`AI provider ${provider.name} ${reason}; trying the next configured provider.`);
+      }
+    }
+
+    const summary = failures.map(failure => `${failure.provider}: ${failure.reason}`).join("; ");
+    throw new AiProviderError(`All configured AI providers failed. ${summary}`, failures);
+  }
+
+  function getStatus() {
+    return {
+      order: order.map(name => PROVIDER_NAMES[name]),
+      providers: order.map(name => ({
+        name: PROVIDER_NAMES[name],
+        configured: Boolean(configuredProviders[name]?.key),
+      })),
+      available: providers.length > 0,
+    };
+  }
+
+  return { answerMessages, getStatus };
 }
 
-async function testProviders(question = DEFAULT_QUESTION, systemPrompt = DEFAULT_SYSTEM_PROMPT) {
-	const prompt = validateQuestion(question);
-	const results = [];
-	for (const provider of providers) {
-		if (!provider.apiKey) {
-			results.push({ provider: provider.name, status: "SKIP", message: "API key is not configured." });
-			continue;
-		}
-		try {
-			const answer = await provider.answer(prompt, systemPrompt);
-			if (typeof answer !== "string" || !answer.trim()) {
-				results.push({ provider: provider.name, status: "FAIL", message: "Provider returned an empty answer." });
-			} else {
-				results.push({ provider: provider.name, status: "PASS", answer: answer.trim() });
-			}
-		} catch (error) {
-			results.push({ provider: provider.name, status: "FAIL", message: safeError(error, provider.apiKey) });
-		}
-	}
-	return results;
-}
+const defaultService = createAiService();
 
-module.exports = { answerQuestion, testProviders };
-
-if (require.main === module) {
-	const args = process.argv.slice(2);
-	const testAll = args.includes("--test-all");
-	const providerArg = args.find(arg => arg.startsWith("--provider="));
-	const providerName = providerArg?.slice("--provider=".length);
-	const prompt = args.filter(arg => arg !== "--test-all" && arg !== providerArg).join(" ").trim() || DEFAULT_QUESTION;
-
-	if (testAll) {
-		testProviders(prompt)
-			.then(results => {
-				for (const result of results) {
-					console.log(`${result.provider}: ${result.status}${result.answer ? ` - ${result.answer}` : result.message ? ` - ${result.message}` : ""}`);
-					if (result.status === "FAIL") process.exitCode = 1;
-				}
-			})
-			.catch(error => {
-				console.error(error.message);
-				process.exitCode = 1;
-			});
-	} else {
-		answerQuestion(prompt, DEFAULT_SYSTEM_PROMPT, providerName)
-			.then(answer => console.log(answer))
-			.catch(error => {
-				console.error(error.message);
-				process.exitCode = 1;
-			});
-	}
-}
+module.exports = {
+  AiProviderError,
+  createAiService,
+  answerMessages: (...args) => defaultService.answerMessages(...args),
+  getStatus: () => defaultService.getStatus(),
+};
