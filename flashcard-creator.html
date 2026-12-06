@@ -1,3 +1,130 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Flashcards — Study Space</title><link rel="stylesheet" href="css/styles.css"><script src="common.js" defer></script><script src="flashcards.js" defer></script></head>
-<body class="app-page"><aside class="sidebar" id="appSidebar"></aside><div class="app-main"><header class="app-topbar"><button class="menu-button" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Study Space <span>/</span> Flashcards</div><div class="topbar-user"><span class="avatar" id="userAvatar">S</span><span id="userDisplayName">Student</span><button id="logoutButton" class="logout-button" type="button">Log out</button></div></header><main class="page-content"><div class="page-heading"><div><span class="eyebrow">STUDY TOOLS</span><h1>Flashcards</h1><p>Create sets, add cards, and review at your own pace.</p></div></div><div class="content-grid"><section class="panel"><div class="panel-heading"><div><h2>Create a set</h2><p>Group cards by class or topic.</p></div></div><form id="setForm" class="form-stack"><label for="setTitle">Set name</label><input id="setTitle" maxlength="150" required placeholder="e.g. Biology: Cell Structure"><label for="setClass">Class (optional)</label><select id="setClass"><option value="">No class</option></select><button class="button button-primary" type="submit">Create set</button><p id="setMessage" class="form-message" role="status"></p></form></section><section class="panel"><div class="panel-heading"><div><h2>Add a card</h2><p>Choose a set and add a question-answer pair.</p></div></div><form id="cardForm" class="form-stack"><label for="cardSet">Flashcard set</label><select id="cardSet" required></select><label for="cardTerm">Front</label><input id="cardTerm" maxlength="500" required placeholder="Term or question"><label for="cardDefinition">Back</label><textarea id="cardDefinition" rows="3" required placeholder="Definition or answer"></textarea><button class="button button-primary" type="submit">Add card</button><p id="cardMessage" class="form-message" role="status"></p></form></section></div><section class="panel" style="margin-top:18px"><div class="panel-heading"><div><h2>Your sets</h2><p>Review and manage your cards.</p></div></div><div id="setList" class="materials-grid"></div><p id="setsMessage" class="form-message" role="status"></p></section></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flashcards — Study Space</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="common.js" defer></script>
+  <script src="flashcard-import.js" defer></script>
+  <script src="flashcards.js" defer></script>
+</head>
+<body class="app-page">
+  <aside class="sidebar" id="appSidebar"></aside>
+  <div class="app-main">
+    <header class="app-topbar">
+      <button class="menu-button" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <div class="breadcrumb">Study Space <span>/</span> Flashcards</div>
+      <div class="topbar-user">
+        <span class="avatar" id="userAvatar">S</span>
+        <span id="userDisplayName">Student</span>
+        <button id="logoutButton" class="logout-button" type="button">Log out</button>
+      </div>
+    </header>
+    <main class="page-content">
+      <div class="page-heading">
+        <div>
+          <span class="eyebrow">STUDY TOOLS</span>
+          <h1>Flashcards</h1>
+          <p>Create sets, add cards, and review at your own pace.</p>
+        </div>
+      </div>
+      <div class="content-grid">
+        <section class="panel">
+          <div class="panel-heading">
+            <div><h2>Create a set</h2><p>Group cards by class or topic.</p></div>
+          </div>
+          <form id="setForm" class="form-stack">
+            <label for="setTitle">Set name</label>
+            <input id="setTitle" maxlength="150" required placeholder="e.g. Biology: Cell Structure">
+            <label for="setClass">Class (optional)</label>
+            <select id="setClass"><option value="">No class</option></select>
+            <button class="button button-primary" type="submit">Create set</button>
+            <p id="setMessage" class="form-message" role="status"></p>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="panel-heading">
+            <div><h2>Add a card</h2><p>Choose a set and add a question-answer pair.</p></div>
+          </div>
+          <form id="cardForm" class="form-stack">
+            <label for="cardSet">Flashcard set</label>
+            <select id="cardSet" required></select>
+            <label for="cardTerm">Front</label>
+            <input id="cardTerm" maxlength="500" required placeholder="Term or question">
+            <label for="cardDefinition">Back</label>
+            <textarea id="cardDefinition" rows="3" required placeholder="Definition or answer"></textarea>
+            <button class="button button-primary" type="submit">Add card</button>
+            <p id="cardMessage" class="form-message" role="status"></p>
+          </form>
+        </section>
+      </div>
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-heading">
+          <div>
+            <h2>Import cards from a paste</h2>
+            <p>Paste rows of terms and definitions, choose the separators, then import them together.</p>
+          </div>
+        </div>
+        <form id="importCardsForm" class="form-stack">
+          <label for="importCardSet">Add cards to</label>
+          <select id="importCardSet" required></select>
+          <div class="form-grid">
+            <div class="form-stack">
+              <label for="fieldSeparator">Between term and definition</label>
+              <select id="fieldSeparator">
+                <option value="tab">Tab</option>
+                <option value="comma">Comma</option>
+                <option value="semicolon">Semicolon</option>
+                <option value="custom">Custom</option>
+              </select>
+              <input id="customFieldSeparator" aria-label="Custom term and definition separator" placeholder="Custom separator" hidden>
+            </div>
+            <div class="form-stack">
+              <label for="rowSeparator">Between rows</label>
+              <select id="rowSeparator">
+                <option value="newline">New line</option>
+                <option value="semicolon">Semicolon</option>
+                <option value="custom">Custom</option>
+              </select>
+              <input id="customRowSeparator" aria-label="Custom row separator" placeholder="Custom separator (e.g. \n\n)" hidden>
+            </div>
+          </div>
+          <label for="flashcardPaste">Paste your cards</label>
+          <textarea id="flashcardPaste" rows="8" maxlength="1500000" placeholder="Term 1&#9;Definition 1&#10;Term 2&#9;Definition 2"></textarea>
+          <div id="importPreview" class="import-preview" aria-live="polite">
+            <p class="small-note">Your import preview will appear here.</p>
+          </div>
+          <button class="button button-primary" type="submit">Import cards</button>
+          <p id="importCardsMessage" class="form-message" role="status"></p>
+        </form>
+      </section>
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-heading">
+          <div>
+            <h2>Generate a batch with AI</h2>
+            <p>Build a whole set from your saved notebook text, chat history, or existing cards.</p>
+          </div>
+        </div>
+        <form id="generateCardsForm" class="form-stack">
+          <label for="generatedSetTitle">Set name</label>
+          <input id="generatedSetTitle" maxlength="150" required placeholder="e.g. Biology exam review">
+          <label for="cardCount">Number of cards (5–30)</label>
+          <input id="cardCount" type="number" min="5" max="30" value="15" required>
+          <div id="flashcardSources" class="source-picker"></div>
+          <p class="small-note">Notebook notes and pasted source text are included. Uploaded document text is not extracted yet.</p>
+          <button class="button button-primary" type="submit">Generate flashcards</button>
+          <p id="generateCardsMessage" class="form-message" role="status"></p>
+        </form>
+      </section>
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-heading">
+          <div><h2>Your sets</h2><p>Review and manage your cards.</p></div>
+        </div>
+        <div id="setList" class="materials-grid"></div>
+        <p id="setsMessage" class="form-message" role="status"></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

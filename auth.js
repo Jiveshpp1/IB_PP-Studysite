@@ -1,23 +1,32 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const callbackHint = document.getElementById("googleCallbackHint");
+  if (callbackHint) {
+    fetch("/auth/google/callback-url", { credentials: "same-origin" })
+      .then(async response => {
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          throw new Error("Open this page through the Study Space server, not VS Code Live Server.");
+        }
+        return response.json();
+      })
+      .then(data => {
+        callbackHint.textContent = data.configured
+          ? `Google Console redirect URI must exactly match: ${data.redirectUri}`
+          : "Google sign-in needs GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET on the server.";
+      })
+      .catch(error => {
+        callbackHint.textContent = error instanceof TypeError
+          ? `Cannot reach Study Space at ${location.origin}. Start the server and open its forwarded URL.`
+          : error.message;
+      });
+  }
+
   document.querySelectorAll('a[href="/auth/google"]').forEach(link => {
     link.addEventListener("click", async event => {
       event.preventDefault();
       const message = document.getElementById("loginMessage") || document.getElementById("signupMessage");
-      if (message) message.textContent = "Checking the Study Space server…";
-      try {
-        const response = await fetch("/api/health", { credentials: "same-origin" });
-        const contentType = response.headers.get("content-type") || "";
-        if (!contentType.includes("application/json")) {
-          throw new Error('The Express API is not running here. Start it with "npm start" and open the server URL instead of VS Code Live Server.');
-        }
-        const health = await response.json();
-        if (!response.ok) throw new Error(health.error || "The database is not ready yet. Check the server setup.");
-        window.location.href = link.href;
-      } catch (error) {
-        if (message) message.textContent = error instanceof TypeError
-          ? `Cannot reach Study Space at ${location.origin}. Start the server with "npm start" and open its forwarded URL.`
-          : error.message;
-      }
+      if (message) message.textContent = "Redirecting to Google…";
+      window.location.href = link.href;
     });
   });
 

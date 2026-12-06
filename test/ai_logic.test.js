@@ -68,6 +68,22 @@ test("returns a useful configuration error when no provider key exists", async (
   );
 });
 
+test("supports a bounded larger response for batch study content", async () => {
+  let requestBody;
+  const service = createAiService({ GROQ_API_KEY: "groq-test-key" }, async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return jsonResponse(200, { choices: [{ message: { content: "generated" } }] });
+  });
+
+  await service.answerMessages(
+    [{ role: "user", content: "Study material" }],
+    "Generate a batch",
+    { maxTokens: 9000 }
+  );
+
+  assert.equal(requestBody.max_tokens, 6000);
+});
+
 test("falls through transient provider errors and reports providers when all fail", async () => {
   const service = createAiService({
     GROQ_API_KEY: "groq-test-key",

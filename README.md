@@ -50,7 +50,7 @@ Use `npm run dev` for Node's watch mode. The server serves the frontend and API 
 
 ## Optional integrations
 
-- **Google sign-in:** Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The app uses the current localhost or Codespaces (`*.github.dev`) host to build `/auth/google/callback`; register each exact callback URL under the OAuth client's **Authorized redirect URIs**. Configure `GOOGLE_OAUTH_REDIRECT_URI` only when using a fixed custom hostname. Add origins (scheme + host, no path) under **Authorized JavaScript origins**.
+- **Google sign-in:** Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The sign-in page displays the exact callback URI the running server will send to Google. Register that complete URL under the OAuth client's **Authorized redirect URIs**. The app uses the current localhost or Codespaces (`*.github.dev`) host; configure `GOOGLE_OAUTH_REDIRECT_URI` only for a fixed custom hostname. Add origins (scheme + host, no path) under **Authorized JavaScript origins**. The app saves the exact callback URI in a short-lived, signed, HTTP-only cookie and uses it again during the token exchange.
 - **AI Chat and study tools:** Add one or more of `GROQ_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_GEMINI_API_KEY` / `GOOGLE_API_KEY`), and `OPENROUTER_API_KEY`. The server tries providers in `AI_PROVIDER_ORDER` (default: `groq,gemini,openrouter`) and automatically falls through on rate limits, timeouts, network errors, and provider errors. Optional model overrides are `GROQ_MODEL`, `GEMINI_MODEL`, and `OPENROUTER_MODEL`; `AI_TIMEOUT_MS` controls each provider timeout. API keys stay on the backend. Chat messages remain saved if every configured provider is unavailable, and the UI reports the failure.
 - **Email:** Set a verified Resend sender using `RESEND_FROM_EMAIL`.
 
@@ -62,20 +62,20 @@ The settings page reports which integrations are configured without revealing cr
 - Private cookie-based sessions and server-side per-user authorization for application records.
 - Class creation, editing, and deletion.
 - Notebook organization, private source/document upload, and editable notes.
-- Flashcard sets and cards, flip/navigation controls, and saved review counts.
-- Multiple-choice quiz authoring, quiz taking, saved attempts, scores, and answer review.
+- Flashcard sets and cards, bulk paste import with configurable separators, AI batch generation from saved study material, flip/navigation controls, typed-answer Learn mode, and saved review counts.
+- AI-generated multiple-choice quizzes from selected chat histories, notebook text, and flashcard sets; quiz taking, saved attempts, scores, and answer review.
 - Assignment tracking, completion, deadlines, monthly calendar, and personal events.
 - Persistent chat history and server-side AI responses with automatic Groq, Google Gemini, and OpenRouter failover.
-- AI-generated study summaries, flashcards, practice questions, and tutor responses.
+- AI-generated study summaries, flashcard drafts, practice questions, and tutor responses.
 
 ## Not included yet
 
 - PDF/document text extraction and notebook-grounded AI conversations.
 - Google Calendar synchronization.
-- AI-generated quizzes, notes, or flashcards.
+- AI-generated notes.
 
 Uploaded files are limited to 5 MB and stored in MySQL. For larger-scale deployments, use private object storage and a background processing service rather than database file blobs.
 
 ## Validation
 
-Run `npm run check` to check the Express server syntax and `npm test` for provider-fallback tests. Ensure the MySQL schema is installed and required environment variables are configured before using the authenticated app.
+Run `npm run check` to check the Express server syntax and `npm test` for provider and flashcard-import tests. Ensure the MySQL schema is installed and required environment variables are configured before using the authenticated app.

@@ -29,7 +29,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         return `<div class="question-item"><strong>${escapeHtml(question.prompt)}</strong><p>Your answer: ${escapeHtml(question.options[answers[index].option] || "—")}</p><p>Correct answer: ${escapeHtml(question.options[correct] || "—")}</p></div>`;
       }).join("");
       document.getElementById("submitQuiz").disabled = true;
-      document.getElementById("quizTakeMessage").textContent = "Attempt saved.";
+      try {
+        const reward = await window.studyRewards.award(25);
+        document.getElementById("quizTakeMessage").textContent = `Attempt saved. +25 XP.${reward.leveledUp ? ` Level up! You reached level ${reward.level}.` : ""}`;
+      } catch (error) {
+        document.getElementById("quizTakeMessage").textContent = `Attempt saved, but XP could not be saved: ${error.message}`;
+      }
     } catch (error) { document.getElementById("quizTakeMessage").textContent = error.message; }
   });
 });

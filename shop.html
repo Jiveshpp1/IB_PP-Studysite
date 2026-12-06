@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Level &amp; Shop — Study Space</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="common.js" defer></script>
+  <script src="shop.js" defer></script>
+</head>
+<body class="app-page">
+  <aside class="sidebar" id="appSidebar"></aside>
+  <div class="app-main">
+    <header class="app-topbar">
+      <button class="menu-button" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <div class="breadcrumb">Study Space <span>/</span> Level &amp; Shop</div>
+      <div class="topbar-user"><span class="avatar" id="userAvatar">S</span><span id="userDisplayName">Student</span><button id="logoutButton" class="logout-button" type="button">Log out</button></div>
+    </header>
+    <main class="page-content">
+      <div class="page-heading">
+        <div><span class="eyebrow">YOUR PROGRESS</span><h1>Level &amp; Shop</h1><p>Study, earn XP, and make your workspace yours.</p></div>
+      </div>
+      <section class="level-panel" aria-labelledby="levelHeading">
+        <div class="level-badge" id="levelBadge">1</div>
+        <div class="level-details">
+          <div class="level-summary"><div><span class="eyebrow">CURRENT LEVEL</span><h2 id="levelHeading">Level 1</h2></div><strong id="levelXp">0 XP</strong></div>
+          <div class="progress-track level-track"><span id="levelProgress" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span></div>
+          <p id="levelHint">100 XP to your next level</p>
+        </div>
+      </section>
+      <section class="panel shop-earn">
+        <h2>Earn XP as you study</h2>
+        <div class="xp-activities">
+          <div><span class="quick-icon">▱</span><span><strong>Review a flashcard</strong><small>+10 XP per review</small></span></div>
+          <div><span class="quick-icon">☷</span><span><strong>Complete a quiz</strong><small>+25 XP per attempt</small></span></div>
+          <div><span class="quick-icon">✦</span><span><strong>Get an AI chat reply</strong><small>+5 XP per reply</small></span></div>
+        </div>
+      </section>
+      <section class="shop-section">
+        <div class="panel-heading"><div><h2>Theme shop</h2><p>Unlock a theme with XP, then apply it whenever you like.</p></div></div>
+        <div id="themeShop" class="theme-grid"></div>
+      </section>
+      <p id="shopMessage" class="form-message" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>

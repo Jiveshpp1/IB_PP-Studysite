@@ -90,7 +90,7 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
     return data;
   }
 
-  async function answerWith(provider, messages, systemPrompt) {
+  async function answerWith(provider, messages, systemPrompt, maxTokens) {
     if (provider === configuredProviders.gemini) {
       const contents = messages.map(message => ({
         role: message.role === "assistant" ? "model" : "user",
@@ -102,7 +102,7 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
         {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig: { maxOutputTokens: 1200 },
+          generationConfig: { maxOutputTokens: maxTokens },
         },
         { skipBearer: true },
       );
@@ -122,7 +122,7 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
       {
         model: provider.model,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
-        max_tokens: 1200,
+        max_tokens: maxTokens,
       },
       provider === configuredProviders.openrouter
         ? { "HTTP-Referer": env.APP_URL || "http://localhost:3000", "X-Title": "Study Space" }
@@ -133,7 +133,7 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
     return answer.trim();
   }
 
-  async function answerMessages(inputMessages, systemPrompt = "You are a clear, supportive study assistant. Help students understand concepts step by step.") {
+  async function answerMessages(inputMessages, systemPrompt = "You are a clear, supportive study assistant. Help students understand concepts step by step.", options = {}) {
     if (!Array.isArray(inputMessages) || inputMessages.length === 0) {
       throw new TypeError("At least one conversation message is required.");
     }
@@ -146,11 +146,13 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
     if (!providers.length) {
       throw new AiProviderError("No AI providers are configured. Add GROQ_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY to the server environment.");
     }
+    const requestedTokens = Number(options.maxTokens);
+    const maxTokens = Number.isInteger(requestedTokens) ? Math.min(6000, Math.max(1200, requestedTokens)) : 1200;
 
     const failures = [];
     for (const provider of providers) {
       try {
-        const answer = await answerWith(provider, messages.slice(-20), systemPrompt);
+        const answer = await answerWith(provider, messages.slice(-20), systemPrompt, maxTokens);
         return { answer, provider: provider.name };
       } catch (error) {
         const reason = error.status === 429

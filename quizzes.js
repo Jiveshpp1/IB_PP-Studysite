@@ -1,12 +1,22 @@
 document.addEventListener("DOMContentLoaded", () => {
   const list = document.getElementById("quizList");
+  const sourcePicker = document.getElementById("quizSources");
   let quizzes = [];
   let questions = [];
+  function sourceOptions(label, name, items) {
+    return `<fieldset><legend>${label}</legend>${items.length
+      ? items.map(item => `<label class="source-option"><input type="checkbox" name="${name}" value="${item.id}"><span>${escapeHtml(item.title)}</span></label>`).join("")
+      : `<p class="small-note">No ${label.toLowerCase()} saved yet.</p>`}</fieldset>`;
+  }
   async function render() {
     [quizzes, questions] = await Promise.all([api("/quizzes"), api("/questions")]);
-    const classes = await api("/classes");
+    const [classes, notebooks, chats, flashcardSets] = await Promise.all([api("/classes"), api("/notebooks"), api("/chats"), api("/flashcard-sets")]);
     document.getElementById("quizClass").innerHTML = `<option value="">No class</option>${classes.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}`;
-    document.getElementById("questionQuiz").innerHTML = quizzes.map(quiz => `<option value="${quiz.id}">${escapeHtml(quiz.title)}</option>`).join("") || `<option value="">Create a quiz first</option>`;
+    sourcePicker.innerHTML = [
+      sourceOptions("Notebooks", "notebookIds", notebooks),
+      sourceOptions("AI conversations", "chatIds", chats),
+      sourceOptions("Flashcard sets", "flashcardSetIds", flashcardSets),
+    ].join("");
     list.innerHTML = quizzes.length ? quizzes.map(quiz => {
       const count = questions.filter(question => Number(question.quiz_id) === Number(quiz.id)).length;
       return `<article class="material-card"><span class="material-type">${count} QUESTIONS</span><h3>${escapeHtml(quiz.title)}</h3><div class="card-actions"><a class="text-link" href="quiz-take.html?id=${quiz.id}">Take quiz →</a><button class="link-button" type="button" data-delete-quiz="${quiz.id}">Delete</button></div><div class="list-stack">${questions.filter(question => Number(question.quiz_id) === Number(quiz.id)).map(question => `<div class="class-row"><span class="row-main"><strong>${escapeHtml(question.prompt)}</strong></span><button class="link-button" type="button" data-delete-question="${question.id}">Delete</button></div>`).join("")}</div></article>`;
@@ -14,35 +24,24 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   document.getElementById("quizForm").addEventListener("submit", async event => {
     event.preventDefault();
+    const message = document.getElementById("quizMessage");
+    const button = event.target.querySelector("button[type=submit]");
+    const selected = name => [...sourcePicker.querySelectorAll(`input[name="${name}"]:checked`)].map(input => Number(input.value));
+    button.disabled = true;
+    message.textContent = "Generating your quiz…";
     try {
-      await api("/quizzes", { method: "POST", body: JSON.stringify({
+      const result = await api("/ai/generate-quiz", { method: "POST", body: JSON.stringify({
         title: document.getElementById("quizTitle").value.trim(),
         class_id: document.getElementById("quizClass").value ? Number(document.getElementById("quizClass").value) : null,
+        notebookIds: selected("notebookIds"),
+        chatIds: selected("chatIds"),
+        flashcardSetIds: selected("flashcardSetIds"),
       }) });
       event.target.reset();
-      document.getElementById("quizMessage").textContent = "Quiz created.";
+      message.textContent = `Created a ${result.count}-question quiz with ${result.provider}.`;
       await render();
-    } catch (error) { document.getElementById("quizMessage").textContent = error.message; }
-  });
-  document.getElementById("questionForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const options = [0, 1, 2, 3].map(index => document.getElementById(`option${index}`).value.trim()).filter(Boolean);
-    const correct = Number(document.getElementById("correctOption").value);
-    if (correct >= options.length) {
-      document.getElementById("questionMessage").textContent = "Choose one of the answer options you filled in.";
-      return;
-    }
-    try {
-      await api("/questions", { method: "POST", body: JSON.stringify({
-        quiz_id: Number(document.getElementById("questionQuiz").value),
-        prompt: document.getElementById("questionPrompt").value.trim(),
-        options_json: options,
-        correct_option: correct,
-      }) });
-      event.target.reset();
-      document.getElementById("questionMessage").textContent = "Question added.";
-      await render();
-    } catch (error) { document.getElementById("questionMessage").textContent = error.message; }
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
   });
   list.addEventListener("click", async event => {
     const button = event.target.closest("[data-delete-quiz], [data-delete-question]");
