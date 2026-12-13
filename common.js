@@ -5,6 +5,10 @@ function escapeHtml(value = "") {
 }
 
 async function api(path, options = {}) {
+  const isAiRequest = path.startsWith("/ai/") || path === "/assistant" || /^\/chats\/\d+\/messages$/.test(path);
+  const logAiError = message => {
+    if (isAiRequest) console.error(`AI request failed (${path}): ${message}`);
+  };
   let response;
   try {
     response = await fetch(`/api${path}`, {
@@ -13,7 +17,9 @@ async function api(path, options = {}) {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     });
   } catch {
-    throw new Error("Unable to connect to Study Space. Check your connection and try again.");
+    const message = "Unable to connect to Study Space. Check your connection and try again.";
+    logAiError(message);
+    throw new Error(message);
   }
   const contentType = response.headers.get("content-type") || "";
   const body = await response.text();
@@ -24,6 +30,7 @@ async function api(path, options = {}) {
     data.message = body.slice(0, 300);
   }
   if (!response.ok) {
+    logAiError(data.error || data.message || `Request failed (HTTP ${response.status}).`);
     if (response.status === 401 && document.body.classList.contains("app-page")) {
       window.location.href = "login.html";
     }
@@ -39,7 +46,9 @@ async function api(path, options = {}) {
     throw new Error(data.error || data.message || `Request failed (HTTP ${response.status}).`);
   }
   if (!contentType.includes("application/json")) {
-    throw new Error("This feature is temporarily unavailable. Please try again later.");
+    const message = "This feature is temporarily unavailable. Please try again later.";
+    logAiError(message);
+    throw new Error(message);
   }
   return data;
 }
@@ -52,6 +61,9 @@ const rewardThemes = [
   { id: "ocean", name: "Ocean", cost: 100, description: "A cool blue accent for your workspace." },
   { id: "sunset", name: "Sunset", cost: 150, description: "A warm, energetic coral accent." },
   { id: "violet", name: "Violet", cost: 200, description: "A bright purple accent for your workspace." },
+  { id: "midnight", name: "Midnight", cost: 250, description: "Deep navy surfaces with crisp blue accents." },
+  { id: "forest-night", name: "Forest Night", cost: 300, description: "A dark woodland palette with soft green accents." },
+  { id: "ember", name: "Ember", cost: 350, description: "A warm charcoal palette with glowing coral accents." },
 ];
 const themeIds = rewardThemes.map(theme => theme.id);
 let rewardState = null;

@@ -1482,6 +1482,149 @@ body.app-page[data-theme="green"] {
 	--sage:#dfe9df;
 	--sage-dark:#355c48
 }
+body.app-page[data-theme="midnight"] {
+	--bg:#0b0f19;
+	--surface:#141a29;
+	--ink:#e7edf7;
+	--muted:#9da9bc;
+	--line:#273247;
+	--sage:#18263c;
+	--sage-dark:#b9d1ff;
+	--green:#72a7ff;
+	--green-hover:#94bcff;
+	--mint:#1b2940;
+	--shadow:0 18px 55px rgba(0,0,0,.4)
+}
+body.app-page[data-theme="forest-night"] {
+	--bg:#0b1411;
+	--surface:#14211b;
+	--ink:#e7f1e9;
+	--muted:#9bb0a1;
+	--line:#27392e;
+	--sage:#1a3022;
+	--sage-dark:#b0dfbf;
+	--green:#69bd87;
+	--green-hover:#8bd5a5;
+	--mint:#1c3325;
+	--shadow:0 18px 55px rgba(0,0,0,.4)
+}
+body.app-page[data-theme="ember"] {
+	--bg:#17100f;
+	--surface:#231817;
+	--ink:#f6e8e3;
+	--muted:#c1a8a0;
+	--line:#46302c;
+	--sage:#39201e;
+	--sage-dark:#f2b4a2;
+	--green:#f08a70;
+	--green-hover:#ffa18a;
+	--mint:#3a211f;
+	--shadow:0 18px 55px rgba(0,0,0,.4)
+}
+.app-page[data-theme="midnight"] .theme-preview-midnight {
+	background:#18263c;
+	color:#72a7ff
+}
+.app-page[data-theme="forest-night"] .theme-preview-forest-night {
+	background:#1a3022;
+	color:#69bd87
+}
+.app-page[data-theme="ember"] .theme-preview-ember {
+	background:#39201e;
+	color:#f08a70
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) {
+	background:var(--bg);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .app-topbar,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .sidebar {
+	background:var(--surface);
+	border-color:var(--line)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .panel,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .stat-card,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .material-card,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .flashcard,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .output-panel {
+	background:var(--surface);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .tool-tab {
+	background:var(--surface);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .tool-tab.active {
+	background:var(--mint);
+	border-color:var(--green);
+	color:var(--green)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .prompt-output {
+	background:var(--bg);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .class-row,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .material-row,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .quick-action {
+	background:var(--surface);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .sidebar-tip,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .sidebar-progress,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .welcome-panel,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .level-panel {
+	background:var(--mint);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .welcome-panel p,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .art-card small {
+	color:var(--muted)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .art-card {
+	background:var(--surface);
+	color:var(--green)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .art-circle {
+	background:var(--line)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .chat-messages,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .chat-composer textarea,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .form-stack input,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .form-stack select,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .form-stack textarea,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .study-panel textarea {
+	background:var(--bg);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .chat-message,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .calendar-day {
+	background:var(--surface);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .chat-message.user,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .calendar-event {
+	background:var(--mint);
+	color:var(--green)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .calendar-day.muted-day {
+	background:var(--bg)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .button-quiet {
+	background:var(--surface);
+	border-color:var(--line);
+	color:var(--ink)
+}
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .avatar,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .class-swatch,
+:is(body.app-page[data-theme="midnight"],body.app-page[data-theme="forest-night"],body.app-page[data-theme="ember"]) .material-type {
+	background:var(--mint);
+	color:var(--green)
+}
 .app-page[data-theme] .button-primary {
 	background:var(--green);
 	color:#fff
@@ -1679,6 +1822,18 @@ body.app-page[data-theme="green"] {
 	background:#e6e0f6;
 	color:#7658c7
 }
+.theme-preview-midnight {
+	background:#18263c;
+	color:#72a7ff
+}
+.theme-preview-forest-night {
+	background:#1a3022;
+	color:#69bd87
+}
+.theme-preview-ember {
+	background:#39201e;
+	color:#f08a70
+}
 .theme-card-heading {
 	display:flex;
 	align-items:flex-start;
@@ -1769,6 +1924,13 @@ body.app-page[data-theme="green"] {
 }
 .chat-history .class-row {
 	transition:background .16s ease,border-color .16s ease
+}
+.chat-history .conversation-link {
+	color:inherit;
+	text-decoration:none
+}
+.chat-history .conversation-link:hover strong {
+	text-decoration:underline
 }
 .chat-history .class-row.active {
 	background:var(--mint);

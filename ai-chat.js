@@ -171,9 +171,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("aiConfigNotice").textContent = availableProviders.length
       ? "AI study assistance is ready."
       : "AI study assistance is temporarily unavailable. The rest of Study Space is still ready to use.";
+    if (!config.ai.available) {
+      console.error("AI study assistance is unavailable because no AI provider is configured.");
+    }
     list.innerHTML = chats.length ? chats.map(chat => {
       const active = String(chat.id) === String(activeId);
-      return `<a class="class-row ${active ? "active" : ""}" href="ai-chat.html?chat=${chat.id}" ${active ? 'aria-current="page"' : ""}><span class="row-main"><strong>${escapeHtml(chat.title)}</strong><small>${new Date(chat.updated_at).toLocaleDateString()}</small></span><span class="task-arrow" aria-hidden="true">→</span></a>`;
+      return `<div class="class-row ${active ? "active" : ""}"><a class="row-main conversation-link" href="ai-chat.html?chat=${chat.id}" ${active ? 'aria-current="page"' : ""}><strong>${escapeHtml(chat.title)}</strong><small>${new Date(chat.updated_at).toLocaleDateString()}</small></a><button class="link-button" type="button" data-delete-chat="${chat.id}" aria-label="Delete ${escapeHtml(chat.title)}">Delete</button></div>`;
     }).join("") : `<div class="empty-state"><strong>No conversations yet</strong><p>Create one to get started.</p></div>`;
     renderNotebookOptions();
     if (activeId) {
@@ -187,10 +190,30 @@ document.addEventListener("DOMContentLoaded", () => {
       renderDocumentOptions(attachedDocuments.map(item => Number(item.id)));
       renderMessages(chatMessages);
     } else {
+      document.getElementById("chatTitle").textContent = "Choose a conversation";
       renderDocumentOptions();
       renderMessages([]);
     }
   }
+
+  list.addEventListener("click", async event => {
+    const button = event.target.closest("[data-delete-chat]");
+    if (!button || !confirm("Delete this conversation and all of its messages?")) return;
+    button.disabled = true;
+    try {
+      await api(`/chats/${button.dataset.deleteChat}`, { method: "DELETE" });
+      if (String(activeId) === button.dataset.deleteChat) {
+        activeId = null;
+        selectedNotebookId = "";
+        history.replaceState(null, "", "ai-chat.html");
+      }
+      await render();
+      document.getElementById("chatMessage").textContent = "Conversation deleted.";
+    } catch (error) {
+      button.disabled = false;
+      document.getElementById("chatMessage").textContent = error.message;
+    }
+  });
 
   async function createChat(title = "New conversation") {
     const chat = await api("/chats", {
