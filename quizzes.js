@@ -10,13 +10,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function render() {
     [quizzes, questions] = await Promise.all([api("/quizzes"), api("/questions")]);
-    const [classes, notebooks, chats, flashcardSets] = await Promise.all([api("/classes"), api("/notebooks"), api("/chats"), api("/flashcard-sets")]);
+    const [classes, notebooks, chats, flashcardSets, documents, sources] = await Promise.all([
+      api("/classes"), api("/notebooks"), api("/chats"), api("/flashcard-sets"), api("/documents"), api("/sources"),
+    ]);
     document.getElementById("quizClass").innerHTML = `<option value="">No class</option>${classes.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}`;
     sourcePicker.innerHTML = [
       sourceOptions("Notebooks", "notebookIds", notebooks),
       sourceOptions("AI conversations", "chatIds", chats),
       sourceOptions("Flashcard sets", "flashcardSetIds", flashcardSets),
+      sourceOptions("Documents", "documentIds", documents),
+      sourceOptions("Saved sources", "sourceIds", sources),
     ].join("");
+    const requestedDocumentId = new URLSearchParams(location.search).get("doc");
+    if (requestedDocumentId) {
+      const option = sourcePicker.querySelector(`input[name="documentIds"][value="${CSS.escape(requestedDocumentId)}"]`);
+      if (option) option.checked = true;
+    }
     list.innerHTML = quizzes.length ? quizzes.map(quiz => {
       const count = questions.filter(question => Number(question.quiz_id) === Number(quiz.id)).length;
       return `<article class="material-card"><span class="material-type">${count} QUESTIONS</span><h3>${escapeHtml(quiz.title)}</h3><div class="card-actions"><a class="text-link" href="quiz-take.html?id=${quiz.id}">Take quiz →</a><button class="link-button" type="button" data-delete-quiz="${quiz.id}">Delete</button></div><div class="list-stack">${questions.filter(question => Number(question.quiz_id) === Number(quiz.id)).map(question => `<div class="class-row"><span class="row-main"><strong>${escapeHtml(question.prompt)}</strong></span><button class="link-button" type="button" data-delete-question="${question.id}">Delete</button></div>`).join("")}</div></article>`;
@@ -36,6 +45,8 @@ document.addEventListener("DOMContentLoaded", () => {
         notebookIds: selected("notebookIds"),
         chatIds: selected("chatIds"),
         flashcardSetIds: selected("flashcardSetIds"),
+        documentIds: selected("documentIds"),
+        sourceIds: selected("sourceIds"),
       }) });
       event.target.reset();
       message.textContent = `Created a ${result.count}-question quiz with ${result.provider}.`;

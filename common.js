@@ -13,7 +13,7 @@ async function api(path, options = {}) {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     });
   } catch {
-    throw new Error(`Cannot reach Study Space at ${location.origin}. Start the server with "npm start" and open its forwarded URL, not localhost from another device.`);
+    throw new Error("Unable to connect to Study Space. Check your connection and try again.");
   }
   const contentType = response.headers.get("content-type") || "";
   const body = await response.text();
@@ -28,12 +28,18 @@ async function api(path, options = {}) {
       window.location.href = "login.html";
     }
     if (!contentType.includes("application/json") && (path.startsWith("/auth/") || path.startsWith("/"))) {
-      throw new Error(`The Study Space API did not return JSON (HTTP ${response.status}). Start the app with "npm start" and open the Express server URL, not Live Server. ${data.message || ""}`);
+      throw new Error("Study Space is temporarily unavailable. Please try again later.");
+    }
+    if (response.status >= 500) {
+      const savedMessage = String(data.error || data.message || "").includes("message was saved");
+      throw new Error(savedMessage
+        ? "Your message was saved, but the study assistant could not reply. Please try again."
+        : "Study Space is temporarily unavailable. Please try again later.");
     }
     throw new Error(data.error || data.message || `Request failed (HTTP ${response.status}).`);
   }
   if (!contentType.includes("application/json")) {
-    throw new Error(`The Study Space API is unavailable at ${path}. Start the app with "npm start" and use the Express server URL.`);
+    throw new Error("This feature is temporarily unavailable. Please try again later.");
   }
   return data;
 }
@@ -156,11 +162,12 @@ window.studyRewards = {
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
+  initializeGlobalAssistant();
   const sidebar = document.getElementById("appSidebar");
   if (sidebar) {
     const links = [
       ["WORKSPACE", [["Dashboard", "dashboard.html", "▦"], ["My Classes", "classes.html", "▤"], ["Notebooks", "notebooks.html", "▧"], ["Assignments", "assignments.html", "✓"], ["Calendar", "calendar.html", "◷"]]],
-      ["STUDY TOOLS", [["Flashcards", "flashcard-creator.html", "▱"], ["Quizzes", "quizzes.html", "☷"], ["AI Chat", "ai-chat.html", "✦"]]],
+      ["STUDY TOOLS", [["AI Docs", "docs.html", "▤"], ["Study Tools", "study-tools.html", "✧"], ["Flashcards", "flashcard-creator.html", "▱"], ["Quizzes", "quizzes.html", "☷"], ["AI Chat", "ai-chat.html", "✦"]]],
       ["REWARDS", [["Level & Shop", "shop.html", "✧"]]],
       ["ACCOUNT", [["Settings", "settings.html", "⚙"], ["Profile", "profile.html", "○"]]],
     ];
@@ -200,3 +207,104 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("study-rewards-updated", renderRewardProgress);
   document.getElementById("menuToggle")?.addEventListener("click", () => sidebar?.classList.toggle("open"));
 });
+
+function initializeGlobalAssistant() {
+  const widget = document.createElement("section");
+  widget.className = "global-assistant";
+  widget.innerHTML = `
+    <button class="global-assistant-toggle" type="button" aria-expanded="false" aria-controls="globalAssistantPanel" aria-label="Open Study Space assistant">✦</button>
+    <div id="globalAssistantPanel" class="global-assistant-panel" hidden>
+      <div class="global-assistant-heading"><div><strong>Study Space assistant</strong><small>Help with this page and your study workflow</small></div><button type="button" class="global-assistant-close" aria-label="Close assistant">×</button></div>
+      <div class="global-assistant-messages" role="log" aria-live="polite"></div>
+      <form class="global-assistant-form"><label class="sr-only" for="globalAssistantInput">Ask the Study Space assistant</label><textarea id="globalAssistantInput" rows="2" maxlength="2000" placeholder="How can I help?" required></textarea><button type="submit" class="button button-primary">Send</button></form>
+      <p class="global-assistant-status form-message" role="status"></p>
+    </div>`;
+  document.body.append(widget);
+
+  const toggle = widget.querySelector(".global-assistant-toggle");
+  const panel = widget.querySelector(".global-assistant-panel");
+  const form = widget.querySelector(".global-assistant-form");
+  const input = widget.querySelector("#globalAssistantInput");
+  const messages = widget.querySelector(".global-assistant-messages");
+  const status = widget.querySelector(".global-assistant-status");
+  const close = widget.querySelector(".global-assistant-close");
+  const page = document.querySelector("main h1")?.textContent?.trim() || document.title;
+  const history = [];
+  let userChecked = false;
+  let signedIn = false;
+
+  function addMessage(role, content) {
+    const item = document.createElement("p");
+    item.className = `global-assistant-message ${role}`;
+    item.textContent = content;
+    messages.append(item);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function checkSession() {
+    if (userChecked) return;
+    userChecked = true;
+    try {
+      const { user } = await api("/auth/session");
+      signedIn = Boolean(user);
+      if (signedIn) {
+        addMessage("assistant", `Hi! I can help you use ${page} and find the right Study Space tools.`);
+        input.disabled = false;
+      } else {
+        addMessage("assistant", "Sign in to use the Study Space assistant. You can still browse the site without signing in.");
+        const link = document.createElement("a");
+        link.href = "login.html";
+        link.textContent = "Sign in";
+        link.className = "text-link";
+        messages.append(link);
+      }
+    } catch (error) {
+      status.textContent = error.message;
+      userChecked = false;
+    }
+  }
+
+  toggle.addEventListener("click", async () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      await checkSession();
+      if (signedIn) input.focus();
+    }
+  });
+  close.addEventListener("click", () => {
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.focus();
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const prompt = input.value.trim();
+    if (!prompt) return;
+    await checkSession();
+    if (!signedIn) return;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    input.disabled = true;
+    status.textContent = "Thinking…";
+    addMessage("user", prompt);
+    try {
+      const result = await api("/assistant", {
+        method: "POST",
+        body: JSON.stringify({ page, prompt, history }),
+      });
+      addMessage("assistant", result.answer);
+      history.push({ role: "user", content: prompt }, { role: "assistant", content: result.answer });
+      if (history.length > 8) history.splice(0, history.length - 8);
+      input.value = "";
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      input.disabled = false;
+      input.focus();
+    }
+  });
+}

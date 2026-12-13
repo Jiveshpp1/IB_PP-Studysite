@@ -8,8 +8,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="material-type">${escapeHtml(item.mime_type || "SOURCE")}</span>
         <h3>${escapeHtml(item.title)}</h3>
         <p>${escapeHtml(notebookNames.get(Number(item.notebook_id)) || "Notebook")}</p>
-        <p>${escapeHtml(item.file_name || "Text source")}</p>
-        <div class="card-actions"><a class="text-link" href="notebook.html?id=${item.notebook_id}">Open notebook →</a><button class="link-button" type="button" data-delete="${item.id}">Delete</button></div>
+        <p>${escapeHtml(item.file_name || item.url || "Text source")}</p>
+        <div class="card-actions"><a class="text-link" href="notebook.html?id=${item.notebook_id}">Open notebook →</a>${safeSourceUrl(item.url) ? `<a class="text-link" href="${escapeHtml(safeSourceUrl(item.url))}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}<button class="link-button" type="button" data-delete="${item.id}">Delete</button></div>
       </article>`).join("") : `<div class="empty-state"><span>▧</span><strong>No sources saved</strong><p>Add a source to one of your notebooks.</p><a href="notebooks.html">Open notebooks →</a></div>`;
   }
   list.addEventListener("click", async event => {
@@ -18,5 +18,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await api(`/sources/${button.dataset.delete}`, { method: "DELETE" }); await render(); }
     catch (error) { list.insertAdjacentHTML("afterbegin", `<p class="form-message">${escapeHtml(error.message)}</p>`); }
   });
+
+  function safeSourceUrl(value) {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
   render().catch(error => { list.innerHTML = `<p class="form-message">${escapeHtml(error.message)}</p>`; });
 });

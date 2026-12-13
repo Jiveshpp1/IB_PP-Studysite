@@ -57,14 +57,14 @@ test("skips providers without keys and exposes only provider availability", () =
   });
 });
 
-test("returns a useful configuration error when no provider key exists", async () => {
+test("reports that AI is unavailable when no provider key exists", async () => {
   const service = createAiService({}, async () => {
     throw new Error("fetch should not be called");
   });
 
   await assert.rejects(
     service.answerMessages([{ role: "user", content: "Hello" }]),
-    /No AI providers are configured/
+    /AI study assistance is temporarily unavailable/
   );
 });
 

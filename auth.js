@@ -5,19 +5,17 @@ document.addEventListener("DOMContentLoaded", () => {
       .then(async response => {
         const contentType = response.headers.get("content-type") || "";
         if (!contentType.includes("application/json")) {
-          throw new Error("Open this page through the Study Space server, not VS Code Live Server.");
+          throw new Error("Google sign-in is temporarily unavailable.");
         }
         return response.json();
       })
       .then(data => {
         callbackHint.textContent = data.configured
-          ? `Google Console redirect URI must exactly match: ${data.redirectUri}`
-          : "Google sign-in needs GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET on the server.";
+          ? "Google sign-in is ready."
+          : "Google sign-in is unavailable. You can use your email and password instead.";
       })
-      .catch(error => {
-        callbackHint.textContent = error instanceof TypeError
-          ? `Cannot reach Study Space at ${location.origin}. Start the server and open its forwarded URL.`
-          : error.message;
+      .catch(() => {
+        callbackHint.textContent = "Google sign-in is temporarily unavailable. You can use your email and password instead.";
       });
   }
 
@@ -32,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (new URLSearchParams(location.search).get("error") === "google-not-configured") {
     const message = document.getElementById("loginMessage");
-    if (message) message.textContent = "Google sign-in is not configured. Add the Google OAuth credentials and callback URL to the server environment.";
+    if (message) message.textContent = "Google sign-in is unavailable right now. Please use your email and password.";
   }
 
   const signupForm = document.getElementById("signupForm");

@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const result = await api("/sources", { method: "POST", body: JSON.stringify({
         notebook_id: Number(notebookSelect.value),
         title: document.getElementById("materialTitle").value.trim(),
+        url: document.getElementById("materialUrl").value.trim() || null,
         file_name: file?.name || null,
         mime_type: file?.type || null,
         content: document.getElementById("materialNotes").value.trim() || null,

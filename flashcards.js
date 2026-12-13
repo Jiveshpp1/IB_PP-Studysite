@@ -16,7 +16,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function render() {
     [sets, cards] = await Promise.all([api("/flashcard-sets"), api("/flashcards")]);
-    const [classes, notebooks, chats] = await Promise.all([api("/classes"), api("/notebooks"), api("/chats")]);
+    const [classes, notebooks, chats, documents, sources] = await Promise.all([
+      api("/classes"), api("/notebooks"), api("/chats"), api("/documents"), api("/sources"),
+    ]);
     document.getElementById("setClass").innerHTML = `<option value="">No class</option>${classes.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}`;
     setSelect.innerHTML = sets.length ? sets.map(set => `<option value="${set.id}">${escapeHtml(set.title)}</option>`).join("") : `<option value="">Create a set first</option>`;
     importSetSelect.innerHTML = sets.length ? sets.map(set => `<option value="${set.id}">${escapeHtml(set.title)}</option>`).join("") : `<option value="">Create a set first</option>`;
@@ -24,7 +26,14 @@ document.addEventListener("DOMContentLoaded", () => {
       sourceOptions("Notebooks", "notebookIds", notebooks),
       sourceOptions("AI conversations", "chatIds", chats),
       sourceOptions("Flashcard sets", "flashcardSetIds", sets),
+      sourceOptions("Documents", "documentIds", documents),
+      sourceOptions("Saved sources", "sourceIds", sources),
     ].join("");
+    const requestedDocumentId = new URLSearchParams(location.search).get("doc");
+    if (requestedDocumentId) {
+      const option = sourcePicker.querySelector(`input[name="documentIds"][value="${CSS.escape(requestedDocumentId)}"]`);
+      if (option) option.checked = true;
+    }
     setList.innerHTML = sets.length ? sets.map(set => {
       const setCards = cards.filter(card => Number(card.set_id) === Number(set.id));
       return `<article class="material-card"><span class="material-type">${setCards.length} CARDS</span><h3>${escapeHtml(set.title)}</h3><p>${setCards.reduce((sum, card) => sum + Number(card.review_count || 0), 0)} reviews</p><div class="card-actions"><a class="text-link" href="flashcard-study.html?set=${set.id}">Study set →</a><div><button class="link-button" type="button" data-edit-set="${set.id}">Rename</button><button class="link-button" type="button" data-delete-set="${set.id}">Delete</button></div></div><div class="list-stack">${setCards.map(card => `<div class="class-row"><span class="row-main"><strong>${escapeHtml(card.term)}</strong><small>${escapeHtml(card.definition)}</small></span><button class="link-button" type="button" data-edit-card="${card.id}">Edit</button><button class="link-button" type="button" data-delete-card="${card.id}">Delete</button></div>`).join("")}</div></article>`;
@@ -137,6 +146,8 @@ document.addEventListener("DOMContentLoaded", () => {
           notebookIds: selected("notebookIds"),
           chatIds: selected("chatIds"),
           flashcardSetIds: selected("flashcardSetIds"),
+          documentIds: selected("documentIds"),
+          sourceIds: selected("sourceIds"),
         }),
       });
       event.target.reset();

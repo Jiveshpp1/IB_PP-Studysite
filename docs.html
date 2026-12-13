@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Docs — Study Space</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="common.js" defer></script>
+  <script src="docs.js" defer></script>
+  <script src="https://widgets.cleverhumanizer.ai/widget.js" async></script>
+</head>
+<body class="app-page">
+  <aside class="sidebar" id="appSidebar"></aside>
+  <div class="app-main">
+    <header class="app-topbar">
+      <button class="menu-button" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <div class="breadcrumb">Study Space <span>/</span> AI Docs</div>
+      <div class="topbar-user">
+        <span class="avatar" id="userAvatar">S</span>
+        <span id="userDisplayName">Student</span>
+        <button id="logoutButton" class="logout-button" type="button">Log out</button>
+      </div>
+    </header>
+    <main class="page-content">
+      <div class="page-heading">
+        <div>
+          <span class="eyebrow">WRITING WORKSPACE</span>
+          <h1>AI Docs</h1>
+          <p>Draft, edit, and improve your writing, with your study materials close at hand.</p>
+        </div>
+        <button id="newDocument" class="button button-primary" type="button">＋ New document</button>
+      </div>
+      <div class="docs-layout">
+        <section class="panel docs-list-panel">
+          <div class="panel-heading"><div><h2>Your documents</h2><p>Saved drafts stay connected to your notebooks.</p></div></div>
+          <div id="documentList" class="list-stack"></div>
+        </section>
+        <section class="panel docs-editor-panel">
+          <form id="documentForm" class="form-stack">
+            <label for="documentTitle">Document title</label>
+            <input id="documentTitle" maxlength="180" required placeholder="e.g. Biology essay draft">
+            <div class="docs-select-row">
+              <div><label for="documentNotebook">Notebook</label><select id="documentNotebook"><option value="">No notebook</option></select></div>
+              <div><label for="documentPersona">Writing persona</label><select id="documentPersona"><option value="">Default writing style</option></select></div>
+            </div>
+            <label for="documentContent">Your draft</label>
+            <textarea id="documentContent" rows="16" maxlength="30000" placeholder="Write here, or use the AI writing tools below. Markdown formatting is supported."></textarea>
+            <div class="docs-action-row">
+              <button class="button button-primary" type="submit">Save document</button>
+              <button id="addDocumentToNotebook" class="button button-quiet" type="button">Add as notebook note</button>
+              <button id="openDocumentChat" class="button button-quiet" type="button">Open in AI Chat</button>
+              <a id="openStudyTools" class="button button-quiet" href="study-tools.html">Use in study tools</a>
+              <a id="openFlashcards" class="button button-quiet" href="flashcard-creator.html">Make flashcards</a>
+              <a id="openQuiz" class="button button-quiet" href="quizzes.html">Make a quiz</a>
+            </div>
+            <p id="documentMessage" class="form-message" role="status"></p>
+          </form>
+          <section class="docs-writing-tools" aria-labelledby="writingToolsHeading">
+            <div class="panel-heading"><div><h2 id="writingToolsHeading">AI writing tools</h2><p>Generate, rewrite, or improve a draft using your selected references.</p></div></div>
+            <div class="docs-select-row">
+              <div><label for="writingAction">Writing action</label><select id="writingAction"><option value="generate">Generate writing</option><option value="paragraph">Draft a paragraph</option><option value="essay">Draft an essay</option><option value="rewrite">Rewrite this draft</option><option value="improve">Improve this draft</option><option value="humanize">Make writing sound more natural</option></select></div>
+              <div><label for="writingInstruction">What should the AI do?</label><input id="writingInstruction" maxlength="2000" placeholder="Describe the topic, audience, or changes"></div>
+            </div>
+            <div id="writingSources" class="source-picker"></div>
+            <button id="generateWriting" class="button button-primary" type="button">Create writing draft</button>
+            <p id="writingMessage" class="form-message" role="status"></p>
+          </section>
+          <details class="docs-schedule">
+            <summary>Schedule a study session for this document</summary>
+            <form id="scheduleDocumentForm" class="form-stack">
+              <label for="documentStudyStart">Study session starts</label>
+              <input id="documentStudyStart" type="datetime-local" required>
+              <button class="button button-quiet" type="submit">Add to calendar</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <section class="panel docs-personas">
+        <div class="panel-heading"><div><h2>Writing personas</h2><p>Save a tone and style to reuse across your documents.</p></div></div>
+        <form id="personaForm" class="docs-persona-form">
+          <label for="personaName">Name</label>
+          <input id="personaName" maxlength="100" required placeholder="e.g. Clear and concise">
+          <label for="personaTone">Tone</label>
+          <input id="personaTone" maxlength="1000" required placeholder="e.g. Thoughtful and approachable">
+          <label for="personaStyle">Writing style</label>
+          <input id="personaStyle" maxlength="1000" required placeholder="e.g. Short paragraphs, specific examples">
+          <button class="button button-quiet" type="submit">Save persona</button>
+        </form>
+        <div id="personaList" class="list-stack"></div>
+      </section>
+      <section class="panel docs-widgets">
+        <div class="panel-heading"><div><h2>Humanize and check writing</h2><p>These tools are provided by Clever Humanizer.</p></div></div>
+        <p class="small-note">Text you enter in these widgets is sent to Clever Humanizer. Review its privacy information before using them.</p>
+        <button id="tryBuiltInHumanizer" class="button button-quiet" type="button">Try Study Space’s AI rewrite instead</button>
+        <p class="small-note">The built-in rewrite uses your configured Study Space AI provider to improve natural flow and preserve your meaning. It is not designed to bypass AI detectors.</p>
+        <div class="docs-widget-grid">
+          <div><h3>Humanizer</h3><div data-clever-widget="1c654edbb83d470aa89b30c18017716d" data-theme="auto"></div></div>
+          <div><h3>AI detector</h3><div data-clever-widget="859efc0a16204059a274fc6a6ff8f4d1" data-theme="auto"></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

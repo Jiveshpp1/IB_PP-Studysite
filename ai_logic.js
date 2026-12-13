@@ -144,7 +144,7 @@ function createAiService(env = process.env, fetchImpl = (...args) => fetch(...ar
       return { role: message.role, content: message.content.trim() };
     });
     if (!providers.length) {
-      throw new AiProviderError("No AI providers are configured. Add GROQ_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY to the server environment.");
+      throw new AiProviderError("AI study assistance is temporarily unavailable.");
     }
     const requestedTokens = Number(options.maxTokens);
     const maxTokens = Number.isInteger(requestedTokens) ? Math.min(6000, Math.max(1200, requestedTokens)) : 1200;
