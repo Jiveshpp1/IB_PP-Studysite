@@ -50,6 +50,7 @@ app.use((req, res, next) => {
   if (protectedPaths.has(req.path)) return res.sendStatus(404);
   next();
 });
+app.use(express.static(path.join(__dirname)));
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const randomCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, "0");
@@ -102,34 +103,22 @@ async function createSession(userId, res) {
   setSessionCookie(res, token);
 }
 
-async function requireAuth(req, res, next, onUnauthenticated) {
+async function requireAuth(req, res, next) {
   try {
     const token = req.cookies?.study_session;
-    if (!token) {
-      return onUnauthenticated
-        ? onUnauthenticated()
-        : res.status(401).json({ error: "Please sign in to continue." });
-    }
+    if (!token) return res.status(401).json({ error: "Please sign in to continue." });
     const [rows] = await pool.execute(
       `SELECT u.id, u.name, u.email FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.is_verified = 1`,
       [hash(token)]
     );
-    if (!rows.length) {
-      return onUnauthenticated
-        ? onUnauthenticated()
-        : res.status(401).json({ error: "Your session has expired. Please sign in again." });
-    }
+    if (!rows.length) return res.status(401).json({ error: "Your session has expired. Please sign in again." });
     req.user = rows[0];
     next();
   } catch (error) {
     next(error);
   }
-}
-
-function requirePageAuth(req, res, next) {
-  return requireAuth(req, res, next, () => res.redirect(`/login.html?next=${encodeURIComponent(req.path.slice(1))}`));
 }
 
 app.use((req, res, next) => {
@@ -140,11 +129,6 @@ app.use((req, res, next) => {
   }).filter(([key]) => key));
   next();
 });
-
-app.get(["/docs.html", "/ai-chat.html"], requirePageAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, req.path.slice(1)));
-});
-app.use(express.static(path.join(__dirname)));
 
 async function sendVerificationCode(email, code, subject = "Verify your Study Space account") {
   if (!resend || !process.env.RESEND_FROM_EMAIL) return false;

@@ -1,9 +1,4 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const nextPage = new URLSearchParams(location.search).get("next");
-  const authenticatedDestination = ["docs.html", "ai-chat.html"].includes(nextPage)
-    ? nextPage
-    : "dashboard.html";
-
   const callbackHint = document.getElementById("googleCallbackHint");
   if (callbackHint) {
     fetch("/auth/google/callback-url", { credentials: "same-origin" })
@@ -76,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
           password: document.getElementById("loginPassword").value,
         }),
       });
-      location.href = authenticatedDestination;
+      location.href = "dashboard.html";
     } catch (error) {
       message.textContent = error.message;
       submit.disabled = false;
