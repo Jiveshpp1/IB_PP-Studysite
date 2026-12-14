@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const result = await api("/ai/generate-quiz", { method: "POST", body: JSON.stringify({
         title: document.getElementById("quizTitle").value.trim(),
+        questionCount: Number(document.getElementById("questionCount").value),
         class_id: document.getElementById("quizClass").value ? Number(document.getElementById("quizClass").value) : null,
         notebookIds: selected("notebookIds"),
         chatIds: selected("chatIds"),

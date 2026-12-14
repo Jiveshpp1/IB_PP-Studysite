@@ -7,10 +7,10 @@ Study Space is a responsive student workspace for organizing classes, keeping st
 - **Dashboard:** See your classes, notebooks, upcoming assignments, and quick links to study tools.
 - **Classes and notebooks:** Organize subjects, teachers, colors, notes, conversations, and study materials.
 - **Sources and materials:** Save pasted text, PDF/TXT/DOCX files (up to 5 MB), and web links in a notebook. AI tools can reuse saved notes and text from uploaded files; links remain references and are not fetched.
-- **AI Docs:** Edit and save documents, generate or improve writing, reuse custom tone and style personas, and send drafts to notebooks, AI Chat, flashcards, quizzes, study tools, or the calendar.
+- **AI Docs:** Sign in to edit and save documents, generate or improve writing, reuse custom tone and style personas, and send drafts to notebooks, AI Chat, flashcards, quizzes, study tools, or the calendar.
 - **Writing widgets:** Use Clever Humanizer and Clever AI Detector in AI Docs, or try the built-in natural-writing rewrite with a configured Study Space AI provider. Text entered into Clever's widgets is sent to Clever Humanizer; review its privacy information before use.
 - **Global assistant:** Open the floating assistant from any page for help navigating Study Space and using its features.
-- **AI chat:** Keep conversations, attach notebooks and documents for context, view Markdown and LaTeX-formatted replies, and switch to full screen. Ask for a quiz or flashcards to get interactive practice directly in the chat.
+- **AI chat:** Sign in to keep conversations, attach notebooks and documents for context, view Markdown and LaTeX-formatted replies, and switch to full screen. Ask for a quiz or flashcards to get interactive practice directly in the chat.
 - **Study tools:** Generate summaries, flashcard drafts, practice questions, and tutor explanations from pasted material or saved notebooks, documents, conversations, flashcard sets, and uploaded files.
 - **Flashcards:** Create cards by hand, import batches with custom separators, or generate sets with AI. Review cards with flip-through study and typed-answer Learn modes.
 - **Quizzes:** Generate quizzes from notebooks, documents, conversations, flashcard sets, saved sources, and uploaded files; take them, review answers, and track saved attempts.
