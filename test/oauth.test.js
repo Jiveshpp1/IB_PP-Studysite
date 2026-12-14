@@ -46,6 +46,14 @@ test("uses the Render production callback URL", () => {
   assert.equal(uri, "https://ib-pp-studysite.onrender.com/auth/google/callback");
 });
 
+test("uses the NOOBSTUDIEZ production callback URL", () => {
+  const uri = getGoogleRedirectUri(request({
+    host: "NOOBSTUDIEZ.2BD.NET",
+  }), {});
+
+  assert.equal(uri, "https://noobstudiez.2bd.net/auth/google/callback");
+});
+
 test("rejects a configured callback with the wrong path", () => {
   assert.throws(
     () => getGoogleRedirectUri(request({ host: "internal-container:3000" }), {

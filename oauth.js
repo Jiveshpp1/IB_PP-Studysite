@@ -2,12 +2,14 @@
 
 const CALLBACK_PATH = "/auth/google/callback";
 const RENDER_HOST = "ib-pp-studysite.onrender.com";
+const NOOBSTUDIEZ_HOST = "noobstudiez.2bd.net";
 
 function isTrustedHost(host) {
   const match = String(host).match(/^([a-z0-9.-]+)(?::(\d+))?$/i);
   if (!match) return false;
   const hostname = match[1].toLowerCase();
   return hostname === RENDER_HOST ||
+    hostname === NOOBSTUDIEZ_HOST ||
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
     hostname.endsWith(".github.dev");
